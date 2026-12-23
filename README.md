@@ -1,8 +1,20 @@
+<p align="center">
+  <a href="https://zero-hour-mini-shift.vercel.app/"><img src="./logo.png" width="240" alt="Zero Hour Mini Shift logo"></a>
+</p>
+
 # Zero Hour: Mini Shift
 
 **[Play the live game](https://zero-hour-mini-shift.vercel.app/)** · Free to play in a desktop or mobile browser
 
 Zero Hour: Mini Shift is a top-down driving and exploration game set in a coastal city. Start with the Unit car and $100. Chase a suspect, pick up a taxi passenger, or park by the beach and finish a delivery on foot. Spend your earnings on new cars, upgrades, and repairs.
+
+## Gameplay
+
+| Desktop and mobile landscape | Mobile portrait |
+| :---: | :---: |
+| <img src="./docs/screenshots/desktop.png" width="620" alt="Desktop police car chasing a red suspect toward the first Coast Run checkpoint"><br><img src="./docs/screenshots/mobile-landscape.png" width="620" alt="Landscape mobile controls while repairing a broken-down car on Ocean Boulevard"> | <img src="./docs/screenshots/mobile-portrait.png" width="294" alt="Portrait mobile controls and the green delivery route for the Courier mission on foot"> |
+
+The desktop view shows a police chase. The mobile views show a roadside repair and a beach delivery, captured with touch controls in Chrome’s mobile emulator.
 
 ## Your first shift
 
