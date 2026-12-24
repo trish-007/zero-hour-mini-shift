@@ -2,3 +2,5 @@
 .vercel
 .git
 .gitignore
+gameplay-report.html
+node_modules/

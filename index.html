@@ -369,6 +369,7 @@ body.noGuide footer{display:none}
 <p><b>Exit or enter</b> with G or the on-screen button. Walk with WASD, arrows or the stick. Hold Shift or Run to sprint. Follow blue to a car and tap it or press Enter.</p>
 <p><b>Pause</b> with P, Esc or ❚❚ for audio, touch, screen fit, this guide and reset. Use F or the fullscreen icon to expand.</p>
 <label><input type="checkbox" id="manualGuide"> Show keyboard guide on desktop</label>
+<label><input type="checkbox" id="shareStats"> Share playtime and missions with a random browser ID</label>
 </section>
 <section hidden>
 <p><b>Missions (M)</b> · Pick any job. Switching saves completed steps and pauses its timer. Finish to get the next job.</p>
@@ -824,6 +825,7 @@ body.noGuide footer{display:none}
     }
     function toggleSiren() {
       if (parked || role !== 'POLICE') return;
+      plays.input();
       player.siren = !player.siren;
       action.classList.toggle('on', player.siren);
       action.textContent = player.siren ? 'SIREN ON' : 'SIREN';
@@ -923,6 +925,7 @@ body.noGuide footer{display:none}
 
     function pause(on) {
       if (gameOver || paused === on) return;
+      if(on)plays.stop();
       paused = on;
       releaseAll();
       pausePanel.classList.toggle('hidden', !on);
@@ -1332,6 +1335,7 @@ body.noGuide footer{display:none}
       canvas.focus({preventScroll:true});
     };
     function awardJob(job,next){
+      plays.completed(job.name);
       points+=job.bonus;cash+=job.bonus/2;
       updateHUD();showScore();AudioSys.playFanfare();
       setRadio(job.name+' +$'+job.bonus/2+' · Next · '+next.name);
@@ -1461,6 +1465,7 @@ body.noGuide footer{display:none}
         started=true;
         setRadio(footTask().name+' · Green line to job, blue to car');
       }
+      if(hp)plays.input();
       releaseAll();vehicleUI();saveProgress();canvas.focus({preventScroll:true});
     }
     vehicleBtn.onpointerdown=e=>{
@@ -1653,6 +1658,7 @@ body.noGuide footer{display:none}
     }
 
     function addCash(amount, x, y, tag, isRepair) {
+      plays.completed(isRepair?'Roadside repair':'Police chase');
       cash += amount;
       if(isRepair)repairsDone++;
       else bustsDone++;
@@ -3033,6 +3039,69 @@ body.noGuide footer{display:none}
     byId('boardClose').onclick=()=>board.close();
     board.onclose=()=>{if(paused&&!garage.open)pause(false)};
 
+    // Only count real controls, never loading, restoring a save or opening menus.
+    const plays=(()=>{
+      const control=byId('shareStats'), idKey='zero-hour.player.v1', optKey='zero-hour.stats-off';
+      const production=location.hostname==='zero-hour-mini-shift.vercel.app';
+      control.checked=!navigator.globalPrivacyControl;
+      try{control.checked=localStorage.getItem(optKey)==='0'||(!localStorage.getItem(optKey)&&control.checked)}catch{}
+      let session=null,lastAction=0,lastTick=0,elapsed=0,sent='',nextSave=0;
+      control.onchange=()=>{
+        session=null;lastAction=lastTick=elapsed=nextSave=0;sent='';
+        try{
+          localStorage.setItem(optKey,control.checked?'0':'1');
+          if(!control.checked)localStorage.removeItem(idKey);
+        }catch{}
+      };
+      function flush(){
+        if(!session||!control.checked)return;
+        session.seconds=Math.round(elapsed/1000);
+        const body=JSON.stringify(session);
+        if(body===sent)return;
+        sent=body;nextSave=elapsed+120000;
+        const failed=()=>{if(sent===body){sent='';nextSave=elapsed+15000}};
+        fetch('/api/gameplay',{method:'POST',headers:{'Content-Type':'application/json'},
+          body,credentials:'omit',keepalive:true}).then(r=>{if(!r.ok)failed()}).catch(failed);
+      }
+      function input(now=performance.now()){
+        if(!production||!control.checked||paused||document.hidden||!crypto.randomUUID)return;
+        if(!session){
+          let playerId=crypto.randomUUID();
+          try{
+            const saved=localStorage.getItem(idKey);
+            if(saved&&/^[a-f0-9-]{36}$/.test(saved))playerId=saved;
+            else localStorage.setItem(idKey,playerId);
+          }catch{}
+          session={playerId,round:crypto.randomUUID(),seconds:0,wins:{}};
+          flush();
+        }
+        if(!lastAction)lastTick=now;
+        lastAction=now;
+      }
+      function stop(){
+        lastTick=lastAction=0;
+        flush();
+      }
+      function tick(now){
+        if(!production||paused||document.hidden||!control.checked)return;
+        if(keys.w||keys.a||keys.s||keys.d||keys.arrowup||keys.arrowdown||
+           keys.arrowleft||keys.arrowright||keys.e||axis.x||axis.y)input(now);
+        if(!session||!lastAction)return;
+        elapsed+=Math.max(0,Math.min(now-lastTick,1000,lastAction+15000-lastTick));
+        lastTick=now;
+        if(now-lastAction>=15000)stop();
+        else if(elapsed>=nextSave)flush();
+      }
+      function completed(name){
+        if(!session||!lastAction)return;
+        session.wins[name]=(session.wins[name]||0)+1;
+        flush();
+      }
+      window.addEventListener('pagehide',stop);
+      document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+      return {input,tick,completed,stop};
+    })();
+
     // ---------- 11. BOOT ----------
     resetTokens();vehicleUI();
     initTraffic();loadProgress();
@@ -3049,6 +3118,7 @@ body.noGuide footer{display:none}
       const dt = Math.max(0, Math.min((now - last) / 1000, 0.08));
       last = now;
       if (!paused && !gameOver) {
+        plays.tick(now);
         if (!started && !(keys.w || keys.s || keys.arrowup || keys.arrowdown)) {
           requestAnimationFrame(loop);
           return;

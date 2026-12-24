@@ -68,6 +68,25 @@ Open **Pause** to review the manual, hide the desktop control guide, or adjust a
 
 The live game uses [Vercel Web Analytics](https://vercel.com/docs/analytics) for aggregate visitor and page view counts, countries, device types, and referring sites when available. Local games and preview deployments skip analytics. Game saves stay in your browser.
 
+### Gameplay statistics
+
+The live game also reports active time and completed missions, including police and mechanic duties. You can turn this off in **Pause → Manual → Controls**. This setting is separate from Vercel Web Analytics.
+
+- A player is a random ID stored in one browser profile. Different browsers or cleared storage can count as different players. No account or email is required.
+- A session starts on the first gameplay action in a page load. Menus, hidden tabs and time beyond 15 seconds without gameplay input are excluded. Holding a movement control counts as input.
+- The game sends cumulative updates at the start, at mission completion, every two active minutes, and on pause, inactivity or exit. Abrupt exits, offline play and blocked requests can cause undercounts.
+- A production-only Vercel function writes these statistics to private Blob storage with a 30-day expiration. The report counts the latest retained totals for each session once. Client reports are estimates, not verified scores.
+
+### Owner report
+
+From a trusted checkout linked to the Vercel project, install dependencies with `pnpm install --frozen-lockfile` and sign in to the Vercel CLI. Run the following command to generate a local snapshot.
+
+```sh
+vercel env run -e production -- node tools/report.mjs
+```
+
+Open `gameplay-report.html` locally. It shows distinct browsers, sessions, active time per player, averages, and mission completions. Run the command again to refresh. Keep this file and production credentials private.
+
 ## Run locally
 
 The game uses HTML, CSS, JavaScript, and Canvas. No build step is required. From the repository root, run the following command with Python 3 installed.

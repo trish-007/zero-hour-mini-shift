@@ -1,0 +1,5 @@
+{
+  "name": "zero-hour-mini-shift",
+  "private": true,
+  "dependencies": { "@vercel/blob": "3.0.1" }
+}
