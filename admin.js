@@ -88,8 +88,9 @@ const post=data=>fetch('/api/admin',{method:'POST',headers:{'Content-Type':'appl
 $('login').onsubmit=async e=>{
   e.preventDefault();
   seq++;
+  $('error').className='';
   const button=$('login').querySelector('button');
-  button.disabled=true;
+  button.disabled=$('forgot').disabled=true;
   $('error').textContent='Signing in…';
   try{
     const r=await post({password:$('password').value});
@@ -100,7 +101,7 @@ $('login').onsubmit=async e=>{
     $('error').textContent='';
     await refresh();
   }catch{$('error').textContent='Sign in failed. Please retry.'}
-  finally{button.disabled=false}
+  finally{button.disabled=$('forgot').disabled=false}
 };
 $('logout').onclick=async()=>{
   lock();
@@ -141,5 +142,57 @@ $('security').onsubmit=async e=>{
 function poll(){if(!document.hidden&&!$('panel').hidden&&!$('save').disabled)refresh()}
 document.addEventListener('visibilitychange',poll);
 setInterval(poll,20000);
-window.addEventListener('pagehide',lock);
-window.addEventListener('pageshow',()=>refresh());
+let token=new URLSearchParams(location.hash.slice(1)).get('reset');
+function showForm(id){
+  seq++;
+  if(id!=='resetForm')token=null;
+  for(const name of ['login','recover','resetForm']){
+    const form=$(name);
+    form.hidden=name!==id;
+    form.reset();
+    form.querySelector('output').textContent='';
+  }
+}
+if(token){
+  history.replaceState(null,'',location.pathname);
+  showForm('resetForm');
+}
+$('forgot').onclick=()=>showForm('recover');
+for(const button of document.querySelectorAll('#recover .secondary,#resetForm .secondary')){
+  button.onclick=()=>showForm('login');
+}
+async function submitRecovery(form,payload,handle){
+  const out=form.querySelector('output');
+  const buttons=form.querySelectorAll('button');
+  buttons.forEach(b=>b.disabled=true);
+  out.className='';
+  out.textContent='Please wait…';
+  try{
+    const r=await post(payload);
+    if(!form.hidden)handle(r,out);
+  }catch{out.textContent='Connection failed. Please try again.'}
+  finally{buttons.forEach(b=>b.disabled=false)}
+}
+$('recover').onsubmit=e=>{
+  e.preventDefault();
+  submitRecovery(e.target,{action:'forgot',email:$('email').value},(r,out)=>{
+    if(r.status!==202)return out.textContent='Email recovery is currently unavailable. Please try again later.';
+    out.className='success';
+    out.textContent='If the address matches, check your inbox and spam folder. Links expire in 15 minutes. Wait 3 minutes before requesting another.';
+  });
+};
+$('resetForm').onsubmit=e=>{
+  e.preventDefault();
+  const newPassword=$('replacement').value;
+  if(newPassword!==$('repeat').value)return $('resetMessage').textContent='Passwords do not match.';
+  submitRecovery(e.target,{action:'reset',token,newPassword},(r,out)=>{
+    if(r.status===410)return out.textContent='This link is invalid or expired. Go back to sign in and request a new one.';
+    if(r.status===400)return out.textContent='Choose a different password with at least 15 characters.';
+    if(r.status!==204)return out.textContent='Reset failed. Please retry or request another link.';
+    showForm('login');
+    $('error').className='success';
+    $('error').textContent='Password reset. Sign in with your new password.';
+  });
+};
+window.addEventListener('pagehide',()=>{lock();showForm('login')});
+window.addEventListener('pageshow',()=>{if(!token)refresh()});

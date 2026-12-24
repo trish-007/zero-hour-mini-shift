@@ -29,6 +29,8 @@ td:first-child{background:linear-gradient(#ff752e,#ff752e) left bottom/var(--w,0
 #cancel{background:#192539;color:inherit}#notice{color:#69e7bb;margin-bottom:12px}
 #notice:empty{display:none}button:disabled{opacity:.6;cursor:wait}
 @media(max-width:420px){header img{width:70px;height:51px}header button{font-size:14px;padding:8px}}
+form button.secondary{color:#ffac77;background:transparent;margin-top:6px}
+output.success{color:#69e7bb}
 </style>
 <main>
 <form id="login">
@@ -36,6 +38,22 @@ td:first-child{background:linear-gradient(#ff752e,#ff752e) left bottom/var(--w,0
 <h1>Admin sign in</h1><p>Visitor and gameplay analytics</p>
 <label for="password">Admin password</label><input id="password" type="password" required autocomplete="current-password" maxlength="128">
 <button>Sign in</button><output id="error" role="alert"></output>
+<button class="secondary" id="forgot" type="button">Forgot password?</button>
+</form>
+<form id="recover" hidden>
+<h2>Reset admin password</h2>
+<p>Enter the admin email address to request a single-use reset link.</p>
+<label for="email">Email address</label><input id="email" type="email" autocomplete="email" maxlength="254" required>
+<button>Send reset link</button><output id="sent" role="status"></output>
+<button type="button" class="secondary">Back to sign in</button>
+</form>
+<form id="resetForm" hidden>
+<h2>Choose a new password</h2>
+<p>Use 15–128 characters. Resetting signs you out on all devices.</p>
+<label for="replacement">New password</label><input id="replacement" type="password" autocomplete="new-password" minlength="15" maxlength="128" required>
+<label for="repeat">Confirm new password</label><input id="repeat" type="password" autocomplete="new-password" minlength="15" maxlength="128" required>
+<button>Reset password</button><output id="resetMessage" role="alert"></output>
+<button type="button" class="secondary">Back to sign in</button>
 </form>
 <section hidden id="panel">
 <header><img src="/logo.png" alt="Zero Hour Mini Shift"><div class="bar"><button id="change" aria-controls="security" aria-expanded="false">Change password</button><button id="logout">Sign out</button></div></header>

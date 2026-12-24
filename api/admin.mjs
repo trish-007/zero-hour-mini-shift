@@ -1,4 +1,5 @@
-import {createHmac,timingSafeEqual,randomBytes,scrypt} from 'node:crypto';
+import {createHash,createHmac,timingSafeEqual,randomBytes,scrypt} from 'node:crypto';
+import {setTimeout as wait} from 'node:timers/promises';
 import {promisify} from 'node:util';
 import {list,get,put} from '@vercel/blob';
 
@@ -12,6 +13,39 @@ async function digest(password,salt){
 const sign=(t,salt)=>createHmac('sha256',secret).update('admin:'+salt+':'+t).digest('hex');
 const same=(a,b)=>a.length===64&&/^[a-f0-9]{64}$/.test(a)&&timingSafeEqual(Buffer.from(a),Buffer.from(b));
 const attempts=new Map();
+const fingerprint=value=>createHash('sha256').update(value).digest('hex');
+const save=(etag,data)=>put(path,JSON.stringify(data),{
+  access:'private',addRandomSuffix:false,contentType:'application/json',ifMatch:etag,allowOverwrite:true
+});
+async function requestLink(email,record,etag,res){
+  const to=process.env.SHIFT_RECOVERY_EMAIL?.trim(),key=process.env.RESEND_API_KEY?.trim();
+  if(!to||!key)return res.status(503).end();
+  const now=Date.now();
+  const requests=(record.requests||[]).filter(r=>r.at>now-3600000);
+  // Keep prior links valid until expiry. Requests cannot invalidate an email in transit.
+  if(typeof email==='string'&&email.length<=254&&
+     same(fingerprint(email.trim().toLowerCase()),fingerprint(to.toLowerCase()))&&
+     requests.length<4&&!requests.some(r=>r.at>now-180000)){
+    const token=randomBytes(32).toString('hex');
+    requests.push({at:now,id:fingerprint(token)});
+    try{
+      await save(etag,{...record,requests});
+      const response=await fetch('https://api.resend.com/emails',{
+        method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
+        signal:AbortSignal.timeout(8000),
+        body:JSON.stringify({from:process.env.SHIFT_RECOVERY_FROM||'Zero Hour <onboarding@resend.dev>',to:[to],
+          subject:'Reset your Zero Hour admin password',
+          text:'Use this link within 15 minutes to choose a new admin password.\n\n'+origin+'/admin#reset='+token+
+            '\n\nThis link works once. If you did not request a reset, ignore this email. Your password has not changed.'})
+      });
+      if(!response.ok)console.error('Recovery delivery rejected',response.status);
+      else console.info('Recovery message accepted');
+    }catch{console.error('Recovery request could not be processed')}
+  }
+  // Same public response for unknown addresses, throttled requests and delivery failures.
+  await wait(Math.max(0,2200-(Date.now()-now)));
+  return res.status(202).end();
+}
 export default async function admin(req,res){
   res.setHeader('Cache-Control','private, no-store');
   res.setHeader('X-Content-Type-Options','nosniff');
@@ -24,16 +58,33 @@ export default async function admin(req,res){
   const cookie=(value,age)=>res.setHeader('Set-Cookie','__Host-shift='+value+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+age);
   if(req.method==='POST'&&req.body?.logout===true){cookie('',0);return res.status(204).end()}
   // Read from origin on every authenticated request so rotation revokes old sessions.
-  let salt,hash,etag;
+  let salt,hash,etag,data;
   try{
     const record=await get(path,{access:'private',useCache:false});
     if(record?.statusCode!==200||!record.blob.etag)throw Error();
     etag=record.blob.etag;
-    ({salt,hash}=await new Response(record.stream).json());
+    data=await new Response(record.stream).json();
+    ({salt,hash}=data);
     if(!/^[a-f0-9]{32}$/.test(salt)||!/^[a-f0-9]{64}$/.test(hash))throw Error();
   }catch{return res.status(503).end()}
   if((req.method==='GET'||changing)&&!same(match[2],sign(match[1],salt)))return res.status(401).end();
   if(req.method==='POST'){
+    if(req.body?.action==='forgot')return requestLink(req.body.email,data,etag,res);
+    if(req.body?.action==='reset'){
+      const {token,newPassword}=req.body;
+      if(typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token)||
+         !data.requests?.some(r=>r.at>Date.now()-900000&&same(fingerprint(token),r.id)))
+        return res.status(410).end();
+      if(typeof newPassword!=='string'||newPassword.length>128||Array.from(newPassword).length<15||
+         !newPassword.trim()||same(await digest(newPassword,salt),hash))return res.status(400).end();
+      const fresh=randomBytes(16).toString('hex');
+      try{
+        // The conditional write consumes all outstanding tokens and revokes every session atomically.
+        await save(etag,{salt:fresh,hash:await digest(newPassword,fresh)});
+      }catch{return res.status(409).end()}
+      cookie('',0);
+      return res.status(204).end();
+    }
     const key=req.headers['x-real-ip']||'default';
     const minute=Math.floor(Date.now()/60000);
     if(attempts.size>2000)attempts.clear();
@@ -51,9 +102,7 @@ export default async function admin(req,res){
       if(typeof next!=='string'||Array.from(next).length<15||next.length>128||!next.trim()||next===p)return res.status(400).end();
       salt=randomBytes(16).toString('hex');
       try{
-        await put(path,JSON.stringify({salt,hash:await digest(next,salt)}),{
-          access:'private',addRandomSuffix:false,contentType:'application/json',ifMatch:etag,allowOverwrite:true
-        });
+        await save(etag,{salt,hash:await digest(next,salt)});
       }catch{return res.status(503).end()}
     }
     const expiry=Date.now()+8*3600000;
