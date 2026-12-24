@@ -5,6 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<script>
+  // Keep local games and preview deployments out of production analytics.
+  if (location.hostname === 'zero-hour-mini-shift.vercel.app') {
+    window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+    const analytics = document.createElement('script');
+    analytics.async = true;
+    analytics.src = '/_vercel/insights/script.js';
+    document.head.appendChild(analytics);
+  }
+</script>
 <link rel="icon" href="/logo.png"><link rel="apple-touch-icon" href="/logo.png"><link rel="manifest" href="/game.webmanifest"><title>Zero Hour • Mini Shift</title>
 <style id="gameStyles">
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}

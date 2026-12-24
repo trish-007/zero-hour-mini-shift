@@ -64,6 +64,10 @@ The game saves progress in the current browser on this device. Saves do not sync
 
 Open **Pause** to review the manual, hide the desktop control guide, or adjust audio and touch controls. **Reset game** asks for confirmation before clearing your progress and starting a new shift with $100.
 
+## Web analytics
+
+The live game uses [Vercel Web Analytics](https://vercel.com/docs/analytics) for aggregate visitor and page view counts, countries, device types, and referring sites when available. Local games and preview deployments skip analytics. Game saves stay in your browser.
+
 ## Run locally
 
 The game uses HTML, CSS, JavaScript, and Canvas. No build step is required. From the repository root, run the following command with Python 3 installed.
