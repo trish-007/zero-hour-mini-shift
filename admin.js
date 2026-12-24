@@ -60,6 +60,7 @@ function render(d){
 let seq=0;
 function lock(){
   seq++;
+  security(false);
   $('panel').hidden=true;
   $('login').hidden=false;
   $('login').reset();
@@ -107,7 +108,37 @@ $('logout').onclick=async()=>{
   catch{$('error').textContent='Sign out failed. Reconnect and reload to retry.'}
 };
 $('refresh').onclick=$('days').onchange=refresh;
-function poll(){if(!document.hidden&&!$('panel').hidden)refresh()}
+function security(open){
+  $('security').reset();
+  $('security').hidden=!open;
+  $('change').setAttribute('aria-expanded',String(open));
+  $('notice').textContent=$('feedback').textContent='';
+  if(open)$('current').focus();
+}
+$('change').onclick=()=>security($('security').hidden);
+$('cancel').onclick=()=>security(false);
+$('security').onsubmit=async e=>{
+  e.preventDefault();
+  const password=$('current').value,newPassword=$('next').value,out=$('feedback');
+  if(newPassword!==$('confirm').value)return out.textContent='New passwords do not match.';
+  if(password===newPassword)return out.textContent='Choose a different password.';
+  if(!newPassword.trim()||Array.from(newPassword).length<15)return out.textContent='Use at least 15 characters.';
+  seq++;
+  const buttons=['change','save','cancel','logout','refresh','days'];
+  buttons.forEach(id=>$(id).disabled=true);
+  out.textContent='Saving…';
+  try{
+    const r=await post({action:'change',password,newPassword});
+    if(r.status===401){lock();$('error').textContent='Session expired. Sign in again.';return}
+    if(r.status===403){$('current').value='';return out.textContent='Incorrect current password.'}
+    if(r.status===429)return out.textContent='Too many attempts. Wait one minute.';
+    if(!r.ok)throw Error();
+    security(false);
+    $('notice').textContent='Password changed. Other sessions have been signed out.';
+  }catch{out.textContent='Could not confirm the change. Check your connection and sign in again.'}
+  finally{buttons.forEach(id=>$(id).disabled=false)}
+};
+function poll(){if(!document.hidden&&!$('panel').hidden&&!$('save').disabled)refresh()}
 document.addEventListener('visibilitychange',poll);
 setInterval(poll,20000);
 window.addEventListener('pagehide',lock);

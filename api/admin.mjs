@@ -1,19 +1,39 @@
-import {createHash,createHmac,timingSafeEqual} from 'node:crypto';
-import {list,get} from '@vercel/blob';
+import {createHmac,timingSafeEqual,randomBytes,scrypt} from 'node:crypto';
+import {promisify} from 'node:util';
+import {list,get,put} from '@vercel/blob';
 
 const origin='https://zero-hour-mini-shift.vercel.app';
 const secret=process.env.SHIFT_ADMIN_HASH?.trim();
-const sign=t=>createHmac('sha256',secret).update('admin:'+t).digest('hex');
+const path='auth/admin-v1.json';
+const derive=promisify(scrypt);
+async function digest(password,salt){
+  return (await derive(password,salt,32,{N:32768,r:8,p:3,maxmem:64*1024*1024})).toString('hex');
+}
+const sign=(t,salt)=>createHmac('sha256',secret).update('admin:'+salt+':'+t).digest('hex');
 const same=(a,b)=>a.length===64&&/^[a-f0-9]{64}$/.test(a)&&timingSafeEqual(Buffer.from(a),Buffer.from(b));
 const attempts=new Map();
 export default async function admin(req,res){
   res.setHeader('Cache-Control','private, no-store');
   res.setHeader('X-Content-Type-Options','nosniff');
   if(!/^[a-f0-9]{64}$/.test(secret||'')||req.headers.host!==new URL(origin).host)return res.status(403).end();
+  const match=req.headers.cookie?.match(/(?:^|;\s*)__Host-shift=(\d{13})\.([a-f0-9]{64})(?:;|$)/);
+  const changing=req.method==='POST'&&req.body?.action==='change';
+  if(req.method!=='POST'&&req.method!=='GET')return res.status(405).end();
+  if(req.method==='POST'&&(req.headers.origin!==origin||!req.headers['content-type']?.startsWith('application/json')))return res.status(403).end();
+  if((req.method==='GET'||changing)&&(!match||+match[1]<=Date.now()))return res.status(401).end();
+  const cookie=(value,age)=>res.setHeader('Set-Cookie','__Host-shift='+value+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+age);
+  if(req.method==='POST'&&req.body?.logout===true){cookie('',0);return res.status(204).end()}
+  // Read from origin on every authenticated request so rotation revokes old sessions.
+  let salt,hash,etag;
+  try{
+    const record=await get(path,{access:'private',useCache:false});
+    if(record?.statusCode!==200||!record.blob.etag)throw Error();
+    etag=record.blob.etag;
+    ({salt,hash}=await new Response(record.stream).json());
+    if(!/^[a-f0-9]{32}$/.test(salt)||!/^[a-f0-9]{64}$/.test(hash))throw Error();
+  }catch{return res.status(503).end()}
+  if((req.method==='GET'||changing)&&!same(match[2],sign(match[1],salt)))return res.status(401).end();
   if(req.method==='POST'){
-    if(req.headers.origin!==origin||!req.headers['content-type']?.startsWith('application/json'))return res.status(403).end();
-    const cookie=(value,age)=>res.setHeader('Set-Cookie','__Host-shift='+value+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+age);
-    if(req.body?.logout===true){cookie('',0);return res.status(204).end()}
     const key=req.headers['x-real-ip']||'default';
     const minute=Math.floor(Date.now()/60000);
     if(attempts.size>2000)attempts.clear();
@@ -21,18 +41,25 @@ export default async function admin(req,res){
     const n=hit?.minute===minute?hit.n+1:1;
     if(n>8)return res.status(429).end();
     const p=req.body?.password;
-    if(typeof p!=='string'||p.length>128||!same(createHash('sha256').update(p).digest('hex'),secret)){
+    if(typeof p!=='string'||p.length>128||!same(await digest(p,salt),hash)){
       attempts.set(key,{minute,n});
-      return res.status(401).end();
+      return res.status(changing?403:401).end();
     }
     attempts.delete(key);
+    if(changing){
+      const next=req.body.newPassword;
+      if(typeof next!=='string'||Array.from(next).length<15||next.length>128||!next.trim()||next===p)return res.status(400).end();
+      salt=randomBytes(16).toString('hex');
+      try{
+        await put(path,JSON.stringify({salt,hash:await digest(next,salt)}),{
+          access:'private',addRandomSuffix:false,contentType:'application/json',ifMatch:etag,allowOverwrite:true
+        });
+      }catch{return res.status(503).end()}
+    }
     const expiry=Date.now()+8*3600000;
-    cookie(expiry+'.'+sign(expiry),28800);
+    cookie(expiry+'.'+sign(expiry,salt),28800);
     return res.status(204).end();
   }
-  if(req.method!=='GET')return res.status(405).end();
-  const match=req.headers.cookie?.match(/(?:^|;\s*)__Host-shift=(\d{13})\.([a-f0-9]{64})(?:;|$)/);
-  if(!match||+match[1]<=Date.now()||!same(match[2],sign(match[1])))return res.status(401).end();
   try{
     if(!pending||Date.now()-updated>15000){updated=Date.now();pending=load()}
     const data=await pending;

@@ -24,6 +24,11 @@ th,td{text-align:right;padding:9px 0;border-bottom:1px solid #273448}th:first-ch
 td:first-child{background:linear-gradient(#ff752e,#ff752e) left bottom/var(--w,0) 2px no-repeat}
 .scroll{max-height:340px;overflow:auto}summary{font-weight:650}details{margin-bottom:15px}details p{margin:10px 0}
 @media(max-width:760px){#metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.grid,#traffic{grid-template-columns:1fr;gap:10px}article,details{padding:14px}header{margin-bottom:14px}.bar{gap:8px}}
+#security{margin:0 auto 20px;width:min(100%,470px);padding:18px}
+#security .bar{flex-wrap:nowrap}#security p{margin-bottom:12px}
+#cancel{background:#192539;color:inherit}#notice{color:#69e7bb;margin-bottom:12px}
+#notice:empty{display:none}button:disabled{opacity:.6;cursor:wait}
+@media(max-width:420px){header img{width:70px;height:51px}header button{font-size:14px;padding:8px}}
 </style>
 <main>
 <form id="login">
@@ -33,7 +38,17 @@ td:first-child{background:linear-gradient(#ff752e,#ff752e) left bottom/var(--w,0
 <button>Sign in</button><output id="error" role="alert"></output>
 </form>
 <section hidden id="panel">
-<header><img src="/logo.png" alt="Zero Hour Mini Shift"><button id="logout">Sign out</button></header>
+<header><img src="/logo.png" alt="Zero Hour Mini Shift"><div class="bar"><button id="change" aria-controls="security" aria-expanded="false">Change password</button><button id="logout">Sign out</button></div></header>
+<div id="notice" role="status"></div>
+<form id="security" hidden>
+<h2>Change password</h2>
+<p>Use 15–128 characters. Save your new password in your password manager. Other sessions will be signed out.</p>
+<label for="current">Current password</label><input id="current" type="password" autocomplete="current-password" required maxlength="128">
+<label for="next">New password</label><input id="next" type="password" autocomplete="new-password" required minlength="15" maxlength="128">
+<label for="confirm">Confirm new password</label><input id="confirm" type="password" autocomplete="new-password" required minlength="15" maxlength="128">
+<div class="bar"><button id="cancel" type="button">Cancel</button><button id="save">Save password</button></div>
+<output id="feedback" role="alert"></output>
+</form>
 <div class="bar"><div><h1>Game analytics</h1><small id="pulse" role="status"></small></div>
 <div class="bar"><select id="days" aria-label="Report period"><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option></select><button id="refresh">Refresh</button></div></div>
 <div class="grid" id="metrics"></div>
