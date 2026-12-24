@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Zero Hour · Analytics</title>
+<link rel="icon" href="/logo.png">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0a101b;color:#f8f4eb;font:15px/1.5 system-ui,sans-serif;color-scheme:dark}
+main{width:min(1120px,92%);margin:0 auto 64px}header,.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #2c3748;padding:15px 0;margin-bottom:22px}img{width:102px;height:70px;object-fit:cover}
+h1,h2,p{margin:0}h1{font-size:clamp(26px,4vw,38px);letter-spacing:-.04em}h2{font-size:18px;margin-bottom:10px}
+small,p,label,th{color:#acbbcf;font-size:13px}button,input,select{font:inherit;border:1px solid #38455b;background:#192539;padding:10px 14px;border-radius:9px;color:inherit;min-height:44px}
+button,select,summary{cursor:pointer}button:hover{border-color:#ff803a}input{width:100%;margin:6px 0 16px;background:#0a101b}
+article,form,details{padding:20px;background:#121d2e;border:1px solid #26354b;border-radius:15px;min-width:0}
+form{width:min(390px,100%);margin:12vh auto;padding:28px}form img{width:142px;height:100px}form p{margin:2px 0 22px}
+form button{width:100%;background:#ff7027;font-weight:800;color:#101620;border:0}output{display:block;color:#ffb194;margin-top:10px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr));margin:16px 0}
+#metrics{grid-template-columns:repeat(4,minmax(0,1fr))}#traffic{grid-template-columns:repeat(3,minmax(0,1fr))}
+strong{display:block;font-size:clamp(20px,2.8vw,32px);letter-spacing:-.035em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#pulse{color:#69e7bb}#pulse.bad{color:#ffb194}#metrics article:first-child{border-color:#e96a2a;background:linear-gradient(120deg,#422415,#181e29)}
+#metrics article:first-child strong{color:#ff964f}table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:9px 0;border-bottom:1px solid #273448}th:first-child,td:first-child{text-align:left;overflow-wrap:anywhere;padding-right:8px}
+td:first-child{background:linear-gradient(#ff752e,#ff752e) left bottom/var(--w,0) 2px no-repeat}
+.scroll{max-height:340px;overflow:auto}summary{font-weight:650}details{margin-bottom:15px}details p{margin:10px 0}
+@media(max-width:760px){#metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.grid,#traffic{grid-template-columns:1fr;gap:10px}article,details{padding:14px}header{margin-bottom:14px}.bar{gap:8px}}
+</style>
+<main>
+<form id="login">
+<img src="/logo.png" alt="Zero Hour Mini Shift">
+<h1>Admin sign in</h1><p>Visitor and gameplay analytics</p>
+<label for="password">Admin password</label><input id="password" type="password" required autocomplete="current-password" maxlength="128">
+<button>Sign in</button><output id="error" role="alert"></output>
+</form>
+<section hidden id="panel">
+<header><img src="/logo.png" alt="Zero Hour Mini Shift"><button id="logout">Sign out</button></header>
+<div class="bar"><div><h1>Game analytics</h1><small id="pulse" role="status"></small></div>
+<div class="bar"><select id="days" aria-label="Report period"><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option></select><button id="refresh">Refresh</button></div></div>
+<div class="grid" id="metrics"></div>
+<p id="recent"></p>
+<div class="grid" id="traffic"></div>
+<div class="grid" id="games"></div>
+<details id="history" hidden><summary>Earlier traffic · Vercel Web Analytics</summary><p id="period"></p><div class="grid" id="past"></div></details>
+<p>Updated every 20 seconds while visible. Visitors are counted once per browser per UTC day. Breakdowns count page views. New traffic uses the game’s own counter and may differ from Vercel. Sharing preferences and blockers can limit coverage.</p><br>
+<p>Players are browser profiles, ranked by active time. Sessions start with gameplay input. The selected period includes whole sessions by latest checkpoint. Pauses, hidden tabs and idle time after 15 seconds are excluded. Recent players include anyone who reported in the last minute, even if they just left. Records expire after 30 days.</p>
+</section>
+</main>
+<script src="/admin.js" defer></script>
+</html>

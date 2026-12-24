@@ -369,7 +369,7 @@ body.noGuide footer{display:none}
 <p><b>Exit or enter</b> with G or the on-screen button. Walk with WASD, arrows or the stick. Hold Shift or Run to sprint. Follow blue to a car and tap it or press Enter.</p>
 <p><b>Pause</b> with P, Esc or ❚❚ for audio, touch, screen fit, this guide and reset. Use F or the fullscreen icon to expand.</p>
 <label><input type="checkbox" id="manualGuide"> Show keyboard guide on desktop</label>
-<label><input type="checkbox" id="shareStats"> Share playtime and missions with a random browser ID</label>
+<label><input type="checkbox" id="shareStats"> Share visits, playtime and missions with a random browser ID</label>
 </section>
 <section hidden>
 <p><b>Missions (M)</b> · Pick any job. Switching saves completed steps and pauses its timer. Finish to get the next job.</p>
@@ -3046,19 +3046,40 @@ body.noGuide footer{display:none}
       control.checked=!navigator.globalPrivacyControl;
       try{control.checked=localStorage.getItem(optKey)==='0'||(!localStorage.getItem(optKey)&&control.checked)}catch{}
       let session=null,lastAction=0,lastTick=0,elapsed=0,sent='',nextSave=0;
+      let counted=false;
+      function visit(){
+        if(counted||!production||!control.checked||document.hidden||navigator.webdriver||!crypto.randomUUID)return;
+        counted=true;
+        const day=new Date().toISOString().slice(0,10);
+        let visitor=crypto.randomUUID(),source='';
+        try{
+          const [date,id]=(localStorage.getItem('zero-hour.visit')||'').split('/');
+          if(day===date&&/^[a-f0-9-]{36}$/.test(id))visitor=id;
+          else localStorage.setItem('zero-hour.visit',day+'/'+visitor);
+        }catch{}
+        try{source=new URL(document.referrer).hostname}catch{}
+        const device=/iPad|Tablet|Android(?!.*Mobile)/i.test(navigator.userAgent)||
+          (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'Tablet':
+          /Mobi|iPhone|Android/i.test(navigator.userAgent)?'Mobile':'Desktop';
+        fetch('/api/visit',{method:'POST',body:JSON.stringify({visitor,source,device}),
+          headers:{'Content-Type':'application/json'},credentials:'omit',keepalive:true}).catch(()=>{});
+      }
+      visit();
+      document.addEventListener('visibilitychange',visit);
       control.onchange=()=>{
         session=null;lastAction=lastTick=elapsed=nextSave=0;sent='';
         try{
           localStorage.setItem(optKey,control.checked?'0':'1');
-          if(!control.checked)localStorage.removeItem(idKey);
+          if(!control.checked){localStorage.removeItem(idKey);localStorage.removeItem('zero-hour.visit')}
         }catch{}
+        visit();
       };
       function flush(){
         if(!session||!control.checked)return;
         session.seconds=Math.round(elapsed/1000);
         const body=JSON.stringify(session);
         if(body===sent)return;
-        sent=body;nextSave=elapsed+120000;
+        sent=body;nextSave=elapsed+30000;
         const failed=()=>{if(sent===body){sent='';nextSave=elapsed+15000}};
         fetch('/api/gameplay',{method:'POST',headers:{'Content-Type':'application/json'},
           body,credentials:'omit',keepalive:true}).then(r=>{if(!r.ok)failed()}).catch(failed);
