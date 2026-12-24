@@ -48,7 +48,7 @@ function render(d){
   const b=d.baseline;
   $('history').hidden=!b;
   if(b){
-    $('period').textContent=b.visitors+' visitors · '+b.pageviews+' views through '+new Date(b.until).toLocaleString()+'. One-time snapshot, separate from the live counts.';
+    $('period').textContent=b.visitors+(b.visitors===1?' visitor':' visitors')+' · '+b.pageviews+' views through '+new Date(b.until).toLocaleString()+'. One-time snapshot, separate from the live counts.';
     const pairs=k=>b[k].map(r=>[r[k]||'Direct',r.pageviews]);
     traffic('past',pairs('country'),pairs('deviceType'),pairs('referrerHostname'));
   }
@@ -70,7 +70,10 @@ async function refresh(){
   try{
     const r=await fetch('/api/admin?days='+$('days').value,{cache:'no-store',signal:AbortSignal.timeout(18000)});
     if(token!==seq)return;
-    if(r.status===401)return lock();
+    if(r.status===401){
+      if(!$('panel').hidden)lock();
+      return;
+    }
     if(!r.ok)throw Error();
     const data=await r.json();
     if(token===seq)render(data);
@@ -83,6 +86,9 @@ async function refresh(){
 const post=data=>fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
 $('login').onsubmit=async e=>{
   e.preventDefault();
+  seq++;
+  const button=$('login').querySelector('button');
+  button.disabled=true;
   $('error').textContent='Signing in…';
   try{
     const r=await post({password:$('password').value});
@@ -93,6 +99,7 @@ $('login').onsubmit=async e=>{
     $('error').textContent='';
     await refresh();
   }catch{$('error').textContent='Sign in failed. Please retry.'}
+  finally{button.disabled=false}
 };
 $('logout').onclick=async()=>{
   lock();
