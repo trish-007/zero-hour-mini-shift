@@ -53,7 +53,7 @@ export default async function admin(req,res){
   if((req.method==='GET'||changing)&&(!match||+match[1]<=Date.now()))return res.status(401).end();
   const cookie=(value,age)=>res.setHeader('Set-Cookie','__Host-shift='+value+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+age);
   if(req.method==='POST'&&req.body?.logout===true){cookie('',0);return res.status(204).end()}
-  // Read the current Redis record on every authenticated request so rotation revokes old sessions.
+  // Read the current admin record on every authenticated request so rotation revokes old sessions.
   let salt,hash,etag,data;
   try{
     etag=await readAdmin();

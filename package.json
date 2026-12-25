@@ -1,4 +1,7 @@
 {
   "name": "zero-hour-mini-shift",
-  "private": true
+  "private": true,
+  "dependencies": {
+    "pg": "^8.23.1"
+  }
 }
