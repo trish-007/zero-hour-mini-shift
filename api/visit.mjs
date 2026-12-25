@@ -1,4 +1,4 @@
-import {put} from '@vercel/blob';
+import {record} from '../lib/store.mjs';
 import {randomUUID} from 'node:crypto';
 
 export default async function visit(req,res){
@@ -12,9 +12,8 @@ export default async function visit(req,res){
     !['Mobile','Desktop','Tablet'].includes(device))return res.status(400).end();
   const country=req.headers['x-vercel-ip-country']||'ZZ';
   try{
-    await put('traffic/v1/'+randomUUID()+'.json',JSON.stringify({visitor,device,country,
-      source:source===req.headers.host?'Internal':source||'Direct'}),{
-      access:'private',addRandomSuffix:false,contentType:'application/json',ttlDays:30});
+    await record({id:randomUUID(),visitor,device,country,
+      source:source===req.headers.host?'Internal':source||'Direct'});
     res.status(204).end();
   }catch{res.status(503).end()}
 }

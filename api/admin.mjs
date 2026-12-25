@@ -1,11 +1,10 @@
 import {createHash,createHmac,timingSafeEqual,randomBytes,scrypt} from 'node:crypto';
 import {setTimeout as wait} from 'node:timers/promises';
 import {promisify} from 'node:util';
-import {list,get,put} from '@vercel/blob';
+import {readAdmin,initAdmin,saveAdmin as save,load} from '../lib/store.mjs';
 
 const origin='https://zero-hour-mini-shift.vercel.app';
 const secret=process.env.SHIFT_ADMIN_HASH?.trim();
-const path='auth/admin-v1.json';
 const derive=promisify(scrypt);
 async function digest(password,salt){
   return (await derive(password,salt,32,{N:32768,r:8,p:3,maxmem:64*1024*1024})).toString('hex');
@@ -14,9 +13,6 @@ const sign=(t,salt)=>createHmac('sha256',secret).update('admin:'+salt+':'+t).dig
 const same=(a,b)=>a.length===64&&/^[a-f0-9]{64}$/.test(a)&&timingSafeEqual(Buffer.from(a),Buffer.from(b));
 const attempts=new Map();
 const fingerprint=value=>createHash('sha256').update(value).digest('hex');
-const save=(etag,data)=>put(path,JSON.stringify(data),{
-  access:'private',addRandomSuffix:false,contentType:'application/json',ifMatch:etag,allowOverwrite:true
-});
 async function requestLink(email,record,etag,res){
   const to=process.env.SHIFT_RECOVERY_EMAIL?.trim(),key=process.env.RESEND_API_KEY?.trim();
   if(!to||!key)return res.status(503).end();
@@ -57,13 +53,17 @@ export default async function admin(req,res){
   if((req.method==='GET'||changing)&&(!match||+match[1]<=Date.now()))return res.status(401).end();
   const cookie=(value,age)=>res.setHeader('Set-Cookie','__Host-shift='+value+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+age);
   if(req.method==='POST'&&req.body?.logout===true){cookie('',0);return res.status(204).end()}
-  // Read from origin on every authenticated request so rotation revokes old sessions.
+  // Read the current Redis record on every authenticated request so rotation revokes old sessions.
   let salt,hash,etag,data;
   try{
-    const record=await get(path,{access:'private',useCache:false});
-    if(record?.statusCode!==200||!record.blob.etag)throw Error();
-    etag=record.blob.etag;
-    data=await new Response(record.stream).json();
+    etag=await readAdmin();
+    if(!etag&&req.method==='POST'&&req.body?.action==='forgot'){
+      // No default password. Only a valid recovery email can activate a new store.
+      await initAdmin({salt:randomBytes(16).toString('hex'),hash:randomBytes(32).toString('hex')});
+      etag=await readAdmin();
+    }
+    if(!etag)return res.status(401).end();
+    data=JSON.parse(etag);
     ({salt,hash}=data);
     if(!/^[a-f0-9]{32}$/.test(salt)||!/^[a-f0-9]{64}$/.test(hash))throw Error();
   }catch{return res.status(503).end()}
@@ -117,47 +117,7 @@ export default async function admin(req,res){
   }catch{pending=null;return res.status(503).end()}
 }
 
-let pending,updated,cache=new Map();
-async function inventory(prefix){
-  const items=[];
-  let cursor;
-  do{
-    const page=await list({prefix,cursor,limit:1000});
-    items.push(...page.blobs);
-    cursor=page.hasMore?page.cursor:null;
-  }while(cursor);
-  return items;
-}
-async function load(){
-  const [play,traffic]=await Promise.all([inventory('play/v1/'),inventory('traffic/')]);
-  const rounds=new Map();
-  for(const b of play){
-    const m=b.pathname.match(/^play\/v1\/([a-f0-9-]+)\/(\d+)-(\d+)\.json$/);
-    if(!m)continue;
-    const [,id,s,w]=m,prior=rounds.get(id);
-    if(!prior||+s>prior.s||(+s===prior.s&&+w>prior.w))rounds.set(id,{s:+s,w:+w,b});
-  }
-  const queue=traffic.concat([...rounds.values()].map(r=>r.b));
-  const next=new Map(),result={at:Date.now(),games:[],views:[]};
-  async function worker(){
-    while(queue.length){
-      const b=queue.pop(),path=b.pathname,time=+new Date(b.uploadedAt);
-      let row=cache.get(path);
-      if(!row||row.time!==time){
-        const blob=await get(path,{access:'private',useCache:false});
-        if(!blob||blob.statusCode!==200)throw Error('read');
-        row={...await new Response(blob.stream).json(),time};
-      }
-      next.set(path,row);
-      if(path==='traffic/initial.json')result.baseline=row;
-      else if(path.startsWith('play/'))result.games.push(row);
-      else result.views.push(row);
-    }
-  }
-  await Promise.all(Array.from({length:8},worker));
-  cache=next;
-  return result;
-}
+let pending,updated;
 function summary({at,games,views,baseline},days){
   const since=at-days*86400000;
   const recent=views.filter(v=>v.time>=since);

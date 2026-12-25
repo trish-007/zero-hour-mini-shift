@@ -1,4 +1,4 @@
-import { put } from '@vercel/blob';
+import {record} from '../lib/store.mjs';
 
 const names = ['Coast run','City taxi','Express','Speed test','Park tour','Courier','Cleanup',
   'Power','First aid','Photo walk','Water run','Radio relay','Police chase','Roadside repair'];
@@ -18,11 +18,8 @@ export default async function handler(req,res){
   // Cumulative checkpoints tolerate retries and late arrivals. Only the newest
   // totals in each round are included in the report.
   const total=Object.values(wins).reduce((a,b)=>a+b,0);
-  const key='play/v1/'+round+'/'+seconds+'-'+total+'.json';
   try{
-    await put(key,JSON.stringify({playerId,round,seconds,wins}),{
-      access:'private',contentType:'application/json',addRandomSuffix:false,allowOverwrite:true,ttlDays:30
-    });
+    await record({playerId,round,seconds,wins,total});
     return res.status(204).end();
   }catch{
     return res.status(503).end();
