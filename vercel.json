@@ -1,4 +1,7 @@
 {
+  "functions": {
+    "api/*.mjs": { "includeFiles": "lib/supabase-ca.crt" }
+  },
   "rewrites": [
     {
       "source": "/admin",
