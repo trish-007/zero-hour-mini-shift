@@ -538,10 +538,14 @@ const arcade=(()=>{
  }).catch(()=>{});
  const tracking=()=>!navigator.globalPrivacyControl&&(!city||document.getElementById('shareStats').checked);
  const ref=new URLSearchParams(location.hash.slice(1)).get('via');
- async function api(op,extra={}){
+ async function api(op,extra={},retry=true){
   if(!online)throw Error('Open the online game to use rankings.');
   const res=await fetch(endpoint,{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({op,mode,period,key,day:day(),...extra}),signal:AbortSignal.timeout(12000)});
+  if(res.status===425&&retry){
+   const {wait}=await res.json();
+   if(wait<=15000){await new Promise(resolve=>setTimeout(resolve,wait+60));return api(op,extra,false)}
+  }
   if(!res.ok)throw Error(res.status===409?'A new UTC day started. Reopen results.':res.status===400?'Check your nickname and score.':'Service unavailable. Try again.');
   return res.status===204?null:res.json()
  }
@@ -585,20 +589,63 @@ const arcade=(()=>{
   $('Share').textContent=!city&&!r?'Share challenge':'Share result';
   card=drawCard()
  }
- function best(){return city?today().points:today().scores[mode]||0}
+ // Public posting is opt-in. The board only offers a server-replayed best.
+ let eligible=0,run,queue=Promise.resolve(),timer;
+ function startRun(seconds){
+  if(!online)return;
+  const r=run={mode:seconds,day:day(),base:performance.now(),seq:0,clock:0,batch:[]};
+  r.ticket=api('begin',{mode:seconds}).then(x=>x.ticket).catch(()=>null);
+  return r
+ }
+ function submit(r,events,clock){
+  if(!r||!events.length)return;
+  const seq=++r.seq;
+  queue=queue.then(async()=>{
+   const ticket=await r.ticket;
+   if(!ticket||r.failed)throw Error();
+   await api('events',{mode:r.mode,ticket,seq,events,clock,day:r.day})
+  }).catch(()=>{r.failed=true;if(run===r&&city)run=null})
+ }
+ function tickRank(g,seconds,end=false){
+  if(!seconds||!online||!g.audit)return;
+  if(run?.id!==g.shiftId){
+   const r=startRun(seconds);r.id=g.shiftId
+  }
+  const clock=end?seconds*100:Math.min(seconds*100-1,Math.round(g.t*100));
+  if(!end&&clock-run.clock<1200||clock<=run.clock)return;
+  run.clock=clock;
+  const events=[];
+  for(let i=0;i<g.audit.length;i+=5)events.push([parseInt(g.audit.slice(i,i+3),36),+g.audit[i+3],parseInt(g.audit[i+4],36)]);
+  submit(run,events,clock)
+ }
+ function flushDrive(){
+  clearTimeout(timer);timer=null;
+  if(city&&run?.batch.length)submit(run,run.batch.splice(0))
+ }
+ function drive(kind,i,j=0,round=0){
+  if(!online)return;
+  if(!run||run.day!==day())startRun(0);
+  run.batch.push([Math.round(performance.now()-run.base),kind,i,j,round%4]);
+  if(!timer)timer=setTimeout(flushDrive,2200)
+ }
+ if(city)addEventListener('pagehide',flushDrive);
+ function best(){return eligible}
  function configure(){
   for(const [id,on] of [['One',mode===60],['Two',mode===120],['Today',period==='today'],['All',period==='all']])$(id).setAttribute('aria-pressed',String(on));
   put('Rules',city?'Best daily point totals · UTC':'Best completed '+mode/60+' min shift · UTC');
   $('Form').hidden=!best();
-  put('Privacy',best()?'Post '+nice(best())+' pts publicly under your nickname.':'Earn points '+(city?'today':'in a full '+mode/60+' min shift')+' to post a score.')
+  put('Privacy',best()?'Post verified '+nice(best())+' pts publicly under your nickname.':'Only verified online points count. '+(city?'Collect items or complete routes.':'Finish a full '+mode/60+' min shift.'))
  }
  async function refresh(op='board'){
   const n=++sequence;
-  configure();put('Ranks','Loading…');$('Remove').hidden=true;
+  eligible=0;configure();put('Ranks','Loading…');$('Remove').hidden=true;
   $('Post').disabled=true;
   try{
-   const data=await api(op,op==='post'?{points:best(),name:$('Name').value.trim()}:{});if(n!==sequence)return;
-   code=data.code;
+   flushDrive();
+   await queue;
+   if(n!==sequence)return;
+   const data=await api(op,op==='post'?{name:$('Name').value.trim()}:{});if(n!==sequence)return;
+   code=data.code;eligible=data.eligible||0;configure();
    put('Visits',data.visits+' opened   ·   '+data.plays+' played');
    put('Ranks',data.rows.length?'':'No scores yet. Set the first mark!');
    for(const r of data.rows){
@@ -640,7 +687,7 @@ const arcade=(()=>{
   try{await navigator.share({title,text:text().split('\n')[0],url:url()})}catch(e){if(e.name!=='AbortError')copy(text())}
  };
  $('Save').onclick=()=>{const a=document.createElement('a');a.href=card.toDataURL('image/png');a.download=game+'-'+current.day+'.png';a.click()};
- return {open,shift,play,earned,compatibility,dialog:dlg,goal,progress,today}
+ return {open,shift,play,earned,compatibility,tickRank,drive,dialog:dlg,goal,progress,today}
 })();
 </script>
 <script id="gameSource">
@@ -1493,7 +1540,7 @@ const arcade=(()=>{
         if ((t.foot && !parked) || d>(parked?30:45)) continue;
         t.cool=35;
         const value=t.foot?250:100;
-        points+=value;
+        points+=value;arcade.drive(0,tokens.indexOf(t));
         arcade.earned({points:value,items:1,gems:t.foot?1:0});
         if (!streak) remaining=25;
         streak++;
@@ -1590,6 +1637,7 @@ const arcade=(()=>{
       dwell=close&&stopping&&speed<6?dwell+dt:0;
       if(!close||(stopping&&dwell<.7)||(job.mode==='speed'&&speed<80))return;
       dwell=0;
+      arcade.drive(1,driveIndex%routes.length,gateIndex,Math.floor(driveIndex/routes.length));
       if(++gateIndex===job.stops.length){
         advanceJob(0);
         awardJob(job,driveTask());
@@ -1616,6 +1664,7 @@ const arcade=(()=>{
       if(work<hold)return;
       work=0;
       const job=footTask();
+      arcade.drive(2,jobIndex%jobs.length,stepIndex,Math.floor(jobIndex/jobs.length));
       if(++stepIndex===job.steps.length){
         advanceJob(1);
         awardJob(job,footTask());
