@@ -84,11 +84,13 @@ export default async function handler(req,res){
     if(!Number.isSafeInteger(clock)||clock<=prev||clock>mode*100||clock-prev>2400||
        !Array.isArray(events)||events.length>650||+run.elapsed>mode*1000+900000)return res.status(409).end();
     if(+run.elapsed<clock*10)return res.status(425).json({wait:Math.ceil(clock*10-run.elapsed)});
+    if(prev&&+run.elapsed-run.state.at<(clock-prev)*10-1800)
+     return res.status(425).json({wait:Math.ceil((clock-prev)*10+run.state.at-run.elapsed)});
     const offset=run.state.count||0;
     if(offset>events.length||offset&&digest(JSON.stringify(events.slice(0,offset)))!==run.state.hash||
        events.slice(offset).some(e=>!Array.isArray(e)||e[0]<prev||e[0]>clock))return res.status(422).end();
     const value=kitchen(events,mode);
-    state={clock,count:events.length,hash:digest(JSON.stringify(events)),done:clock===mode*100};
+    state={clock,at:+run.elapsed,count:events.length,hash:digest(JSON.stringify(events)),done:clock===mode*100};
     score=state.done?value:0
    }else{
     if(!Array.isArray(events)||events.some(e=>!Array.isArray(e)||!Number.isSafeInteger(e[0])||e[0]<0))return res.status(400).end();
