@@ -1,7 +1,7 @@
 import {createHash,createHmac,timingSafeEqual,randomBytes,scrypt} from 'node:crypto';
 import {setTimeout as wait} from 'node:timers/promises';
 import {promisify} from 'node:util';
-import {readAdmin,initAdmin,saveAdmin as save,load} from '../lib/store.mjs';
+import {readAdmin,initAdmin,saveAdmin as save,load,database} from '../lib/store.mjs';
 
 const origin='https://zero-hour-mini-shift.vercel.app';
 const secret=process.env.SHIFT_ADMIN_HASH?.trim();
@@ -113,7 +113,15 @@ export default async function admin(req,res){
     if(!pending||Date.now()-updated>15000){updated=Date.now();pending=load()}
     const data=await pending;
     const days=Number(req.query.days);
-    return res.json(summary(data,[1,7,30].includes(days)?days:30));
+    const period=[1,7,30].includes(days)?days:30;
+    const report=summary(data,period);
+    try{
+      const counts=await database().query(`select game,count(*)::int as opens,
+        count(distinct inviter)::int as sharers,count(*) filter(where played)::int as plays
+        from zero_hour.arcade_invites where arrived>=now()-$1::int*interval '1 day' group by game`,[period]);
+      report.invites=counts.rows;
+    }catch{report.invites=null}
+    return res.json(report);
   }catch{pending=null;return res.status(503).end()}
 }
 

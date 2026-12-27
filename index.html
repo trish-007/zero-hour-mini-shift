@@ -332,7 +332,7 @@ body.noGuide footer{display:none}
 <div class="stats">
 <h1>ZERO HOUR <em>MINI SHIFT</em></h1>
 <div class="row"><span id="hpText"></span><span id="speedText">0 KM/H</span><span id="cashText"></span></div>
-<div class="track"><div id="hpBar"></div></div><div id="pointsRow" class="row"><span id="score"></span><span id="chain"></span></div></div>
+<div class="track"><div id="hpBar"></div></div><div id="pointsRow" class="row"><button id="cityPoints" class="dailyOpen" aria-label="Daily challenge, results and leaderboard" style="color:inherit;min-height:24px;background:none;border:0;padding:0;box-shadow:none;font:inherit">★ <span id="score"></span></button><span id="chain"></span></div></div>
 <button id="mission" title="Switch GPS between driving missions and role duties"><span id="missionName"></span><span id="missionInfo"></span></button>
 <button id="rolePillBtn" class="row" aria-label="Switch police or mechanic role"><span id="roleLabel"></span>⇄ <span id="dispatchObj"></span></button>
 </header>
@@ -355,7 +355,7 @@ body.noGuide footer{display:none}
 <div id="garageNote" role="status"></div><div id="saved"></div>
 </dialog>
 <dialog class="book" id="board" aria-labelledby="boardTitle">
-<div class="row"><h2 id="boardTitle">MISSIONS</h2><button id="boardClose" autofocus>Back</button></div>
+<div class="row"><h2 id="boardTitle">MISSIONS</h2><button class="dailyOpen" style="color:#88eaff">Daily & ranks</button><button id="boardClose" autofocus>Back</button></div>
 <div class="row" id="missionTabs"><button>Driving</button><button>On foot</button><button>Duties</button></div>
 <p id="boardHint"></p>
 <div id="jobList"></div>
@@ -397,6 +397,7 @@ body.noGuide footer{display:none}
 <div class="panel card"><h2>SHIFT PAUSED</h2>
 <div><span id="repairsCount"></span> repairs &nbsp; • &nbsp; <span id="bustsCount"></span> busts</div>
 <div id="summary"></div>
+<button class="dailyOpen" style="width:100%;color:#88eaff">Share results · Daily & ranks</button>
 <div class="row tools"><button id="readManual">Manual</button><button id="guideToggle">Hide guide</button><button id="resetBtn">Reset game</button></div>
 <div class="row"><button id="bgmBtn">Music <span id="bgmState"></span></button><button id="sfxBtn">Effects <span id="sfxState"></span></button><button id="touchToggle">Touch</button><button id="fitBtn" aria-label="Adjust game fit">Fit</button></div>
 <button class="primary" id="resume">Resume shift</button></div></section>
@@ -404,8 +405,244 @@ body.noGuide footer{display:none}
 <strong>Fullscreen</strong><p id="fullMessage"></p><input id="directGame" readonly aria-label="Direct game address" value="https://zero-hour-mini-shift.vercel.app/"><button id="closeHelp" class="primary">Back to game</button></div></section>
 <section id="gameOverModal" class="overlay hidden"><div class="panel card">
 <h2>VEHICLE TOTALED</h2><div id="finalPoints"></div><span id="goCash"></span> • <span id="goRepairs"></span> repairs • <span id="goBusts"></span> busts
-<button class="primary" id="retryBtn">Retry shift</button></div></section>
+<button class="dailyOpen">Share results · Daily & ranks</button><button class="primary" id="retryBtn">Retry shift</button></div></section>
 </main>
+<style>
+#arcade{--a:#ffbf57;--bg:#211711;--tile:#35251d;--sub:#dbc1aa;--line:#674630;--ok:#a9edbb;
+position:fixed;inset:0;margin:auto;width:min(94vw,800px);max-width:none;max-height:92dvh;
+padding:clamp(13px,3vw,24px);border-radius:24px;border:1px solid var(--line);background:var(--bg);
+color:#fff5e8;font:500 15px/1.4 system-ui,sans-serif;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;box-shadow:0 24px 95px #0009;text-align:left}
+#arcade.city{--a:#ffda57;--bg:#091627;--tile:#122941;--sub:#b6cde5;--line:#305272;--ok:#74ebdf;color:#f6fbff;border-radius:16px}
+#arcade::backdrop{background:#06070bbc}
+#arcade *{box-sizing:border-box}
+#arcade button,#arcade input{font:700 14px system-ui;color:inherit;border-radius:12px;min-height:44px;cursor:pointer;padding:9px 12px;background:var(--tile);border:1px solid var(--line);box-shadow:none;touch-action:manipulation}
+#arcade button:hover,#arcade button:focus-visible{border-color:var(--a)}
+#arcade button:disabled{opacity:.55;cursor:default}
+#arcade input{width:100%;min-width:0;background:var(--bg);font-size:16px;user-select:text;-webkit-user-select:text}
+#arcade .primary,#arcade [aria-pressed=true]{background:var(--a);color:#21180d;border-color:var(--a)}
+#arcade .ax{display:flex;align-items:center;gap:8px;justify-content:space-between}
+#arcade .ax.fill>*{flex:1}
+#arcade>.ax{position:sticky;top:-24px;background:var(--bg);z-index:1;padding-top:10px;margin-top:-10px}#arcade .columns{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:14px}
+#arcade .columns>div{min-width:0}
+#arcade h2{font:italic bold 30px Georgia,serif;color:var(--a);margin:0;text-align:left}
+#arcade.city h2{font:italic 900 25px system-ui}
+#arcade h3{font:750 19px system-ui;margin:4px 0 12px}
+#arcade .tile{background:var(--tile);padding:14px 16px;border-radius:16px;margin-bottom:12px}
+#arcade .tag{letter-spacing:1.7px;font-weight:800;font-size:11px;color:var(--ok)}
+#arcade strong{display:block;font-size:27px;font-weight:850;line-height:1.22;margin:5px 0;color:var(--a)}
+#arcade small{display:block;font-size:13px;font-weight:500;color:var(--sub);margin:6px 0;overflow-wrap:anywhere}
+#arcade progress{width:100%;height:12px;margin-top:6px;accent-color:var(--ok)}
+#arcade .link{min-height:38px;border:0;color:var(--sub);font-size:13px;padding:5px;background:none;text-decoration:underline}
+#arcade .rank{padding:9px 7px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+#arcade .rank span{flex:1;overflow-wrap:anywhere}
+#arcade .mine{color:var(--a);background:var(--tile)}
+#arcade [hidden]{display:none!important}
+#arcade #arcStatus{color:var(--ok);min-height:1.4em}
+@media(max-width:660px){#arcade>.ax{top:-13px}#arcade .columns{grid-template-columns:1fr;gap:6px}#arcade h2{font-size:26px}#arcade .tile{padding:12px}#arcade .ax{gap:6px}}
+</style>
+<dialog id="arcade" aria-labelledby="arcTitle">
+<div class="ax"><h2 id="arcTitle">Daily challenge</h2><button id="arcClose" aria-label="Close results" autofocus>✕</button></div>
+<div class="columns">
+<div>
+<div class="tile">
+<div class="tag" id="arcDay"></div>
+<h3 id="arcGoal"></h3>
+<progress id="arcProgress"></progress><small id="arcMeter"></small>
+</div>
+<div class="tag" id="arcLabel"></div>
+<strong id="arcScore"></strong>
+<div id="arcDetail"></div>
+<small id="arcHint"></small>
+<div class="ax fill"><button class="primary" id="arcShare">Share result</button><button id="arcCopy">Copy invite</button></div>
+<div class="ax"><button class="link" id="arcSave">Save result card</button><button class="link" id="arcLink">Copy result</button></div>
+<small id="arcStatus" role="status"></small>
+<div class="tile"><div class="tag">YOUR INVITES</div><div id="arcVisits">Loading…</div><small>Unique browsers that opened your link and started playing.</small></div>
+</div>
+<div>
+<div class="ax"><h3>Leaderboard</h3><button class="link" id="arcReload">Refresh</button></div>
+<div id="arcModes" class="ax fill" style="margin-bottom:8px"><button id="arcOne">1 min</button><button id="arcTwo">2 min</button></div>
+<div class="ax fill"><button id="arcToday">Today</button><button id="arcAll">All time</button></div>
+<small id="arcRules"></small>
+<form id="arcForm" class="ax"><input required maxlength="18" id="arcName" placeholder="Nickname" aria-label="Public nickname" autocomplete="off"><button class="primary" id="arcPost" style="white-space:nowrap">Post score</button></form>
+<small id="arcPrivacy"></small>
+<div id="arcRanks" aria-live="polite"></div>
+<button class="link" id="arcRemove" hidden>Remove my scores</button>
+</div>
+</div>
+</dialog>
+<script>
+const arcade=(()=>{
+ const city=!!document.getElementById('gameCanvas'),game=city?'city':'kitchen';
+ const title=city?'Zero Hour · Mini Shift':'Better Half';
+ const home=city?'https://zero-hour-mini-shift.vercel.app/':'https://better-half-khaki.vercel.app/';
+ const endpoint='https://zero-hour-mini-shift.vercel.app/api/arcade';
+ const $=id=>document.getElementById('arc'+id),dlg=$('ade'),prefix=game+'.arcade.';
+ const day=()=>new Date().toISOString().slice(0,10);
+ const get=k=>{try{return localStorage.getItem(prefix+k)}catch{return null}};
+ const set=(k,v)=>{try{localStorage.setItem(prefix+k,v)}catch{}};
+ const put=(id,t)=>$(id).textContent=t;
+ const nice=n=>n.toLocaleString('en-US');
+ const goals=city?[
+  ['Street sweep','items',6,'Collect 6 stars or gems'],
+  ['On the clock','jobs',1,'Finish any mission or duty'],
+  ['Hot streak','runs',1,'Collect 5 in 25 seconds'],
+  ['City regular','points',1200,'Earn 1,200 points'],
+  ['Public service','duty',1,'Catch a suspect or repair a car'],
+  ['Double shift','jobs',2,'Finish 2 missions or duties'],
+  ['Gem hunt','gems',3,'Collect 3 blue gems on foot']
+ ]:[
+  ['Dinner rush','orders',2,'Serve 2 dishes'],
+  ['Perfect timing','sync',4,'Make 4 quick handoffs'],
+  ['High five club','fives',3,'Land 3 high-fives'],
+  ['In harmony','peak',80,'Reach 80% harmony'],
+  ['Chef’s special','points',1000,'Score 1,000 points'],
+  ['Fast hands','sync',6,'Make 6 quick handoffs'],
+  ['Full house','orders',3,'Serve 3 dishes']
+ ];
+ const goal=()=>goals[Math.floor(Date.now()/86400000)%goals.length];
+ let d;
+ function today(){
+  if(d?.day===day())return d;
+  try{d=JSON.parse(get('daily'))}catch{}
+  if(d?.day!==day())d={day:day(),scores:{},points:0};
+  return d
+ }
+ function progress(){const [,stat,target]=goal();return Math.min(target,today()[stat]||0)}
+ function earned(fields){
+  const before=progress(),a=today();
+  for(const [k,v] of Object.entries(fields))a[k]=(a[k]||0)+v;
+  set('daily',JSON.stringify(a));
+  return before<goal()[2]&&progress()===goal()[2]
+ }
+ function compatibility(g){
+  const scale=Math.max(1,(g.t||0)/60);
+  return Math.min(100,Math.round(35*Math.min(1,g.sync/(4*scale))+30*Math.min(1,g.orders/(2*scale))+
+   15*Math.min(1,g.fives/(2*scale))+20*Math.max(0,Math.min(1,(g.peak-25)/75))))
+ }
+ function shift(g,seconds){
+  const a=today(),r={points:g.score,orders:g.orders,fives:g.fives,sync:g.sync,peak:Math.round(g.peak),match:compatibility(g),seconds};
+  a.last=r;
+  if(seconds&&g.left<=0){
+   for(const k of ['orders','fives','sync','peak','points'])a[k]=Math.max(a[k]||0,r[k]);
+   a.scores[seconds]=Math.max(a.scores[seconds]||0,r.points)
+  }
+  set('daily',JSON.stringify(a))
+ }
+ const key=get('key')||Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
+ set('key',key);
+ let mode=city?0:60,period='today',code='',sequence=0,started=false,current,card;
+ const online=location.protocol==='https:';
+ // The public invite code is independent of the private score key.
+ if(crypto.subtle)crypto.subtle.digest('SHA-256',new TextEncoder().encode(game+':'+key)).then(bytes=>{
+  code=Array.from(new Uint8Array(bytes).slice(0,10),b=>b.toString(16).padStart(2,'0')).join('')
+ }).catch(()=>{});
+ const tracking=()=>!navigator.globalPrivacyControl&&(!city||document.getElementById('shareStats').checked);
+ const ref=new URLSearchParams(location.hash.slice(1)).get('via');
+ async function api(op,extra={}){
+  if(!online)throw Error('Open the online game to use rankings.');
+  const res=await fetch(endpoint,{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({op,mode,period,key,day:day(),...extra}),signal:AbortSignal.timeout(12000)});
+  if(!res.ok)throw Error(res.status===409?'A new UTC day started. Reopen results.':res.status===400?'Check your nickname and score.':'Service unavailable. Try again.');
+  return res.status===204?null:res.json()
+ }
+ function credit(op){
+  if(online&&tracking()&&/^[a-f0-9]{20}$/.test(ref||''))api(op,{via:ref}).catch(()=>{})
+ }
+ if(ref)document.addEventListener('DOMContentLoaded',()=>credit('visit'),{once:true});
+ function play(){if(!started){started=true;credit('play')}}
+ const url=()=>home+(code?'#via='+code:'');
+ const text=()=>title+' • '+current.head+' • '+current.detail+' • '+current.day+' UTC'+(current.done?' • Daily challenge complete!':'')+'\nCan you beat this? '+url();
+ const message=t=>put('Status',t);
+ async function copy(value){
+  try{await navigator.clipboard.writeText(value);message('Copied!')}catch{window.prompt('Copy this text',value)}
+ }
+ function drawCard(){
+  const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=1080;
+  const c=canvas.getContext('2d'),accent=city?'#65e6fc':'#ffbd53';
+  const bg=c.createLinearGradient(0,0,1080,1080);
+  bg.addColorStop(0,city?'#193e68':'#583324');bg.addColorStop(1,city?'#040c19':'#190f0e');
+  c.fillStyle=bg;c.fillRect(0,0,1080,1080);
+  c.strokeStyle=accent;c.lineWidth=3;c.beginPath();c.roundRect(42,42,996,996,44);c.stroke();
+  for(let i=0;i<22;i++){c.fillStyle=i%2?accent:'#ff7866';c.fillRect(110+i*40,132,30,11)}
+  function line(y,t,size,color='#fffaed',font='bold'){c.textAlign='center';c.fillStyle=color;c.font=font+' '+size+'px system-ui';c.fillText(t,540,y,874)}
+  line(248,title,68,accent,'italic 900');line(317,current.day+'    /    '+current.label.toUpperCase(),32);
+  line(498,current.head,114);line(593,current.detail,44,accent);
+  line(740,current.done?'★   DAILY CHALLENGE COMPLETE':'TODAY’S CHALLENGE',35);
+  line(815,goal()[3],41);line(938,'Can you beat this?',52,accent);
+  return canvas
+ }
+ function results(){
+  const a=today(),r=a.last,[label,,target,task]=goal(),value=progress(),done=value===target;
+  current=city?{label:'Daily score',head:nice(a.points)+' pts',detail:(a.jobs||0)+(a.jobs===1?' job':' jobs')+'  ·  '+(a.items||0)+(a.items===1?' pickup':' pickups')}:
+   r?{label:r.seconds?r.seconds/60+' min shift':'Practice',head:r.match+'% compatible',detail:nice(r.points)+' pts  ·  '+r.orders+' served  ·  '+r.sync+(r.sync===1?' quick pass':' quick passes')}:
+   {label:'Kitchen challenge',head:'Ready to cook?',detail:'Finish a shift for a compatibility score.'};
+  Object.assign(current,{done,day:a.day});
+  put('Day',label.toUpperCase()+'   /   '+a.day+' UTC');put('Goal',task);
+  $('Progress').max=target;$('Progress').value=value;
+  put('Meter',(done?'✓ Complete':nice(value)+' / '+nice(target))+(city?' · Resets at midnight UTC':' · In one full timed shift'));
+  put('Label',current.label.toUpperCase());put('Score',current.head);put('Detail',current.detail);
+  put('Hint',city?'Earn points from pickups, streaks and missions. Your saved lifetime points stay separate.':r?'Teamwork score from quick passes (35%), orders (30%), high-fives (15%) and peak harmony (20%).':'One- and two-minute shifts have separate rankings.');
+  $('Share').textContent=!city&&!r?'Share challenge':'Share result';
+  card=drawCard()
+ }
+ function best(){return city?today().points:today().scores[mode]||0}
+ function configure(){
+  for(const [id,on] of [['One',mode===60],['Two',mode===120],['Today',period==='today'],['All',period==='all']])$(id).setAttribute('aria-pressed',String(on));
+  put('Rules',city?'Best daily point totals · UTC':'Best completed '+mode/60+' min shift · UTC');
+  $('Form').hidden=!best();
+  put('Privacy',best()?'Post '+nice(best())+' pts publicly under your nickname.':'Earn points '+(city?'today':'in a full '+mode/60+' min shift')+' to post a score.')
+ }
+ async function refresh(op='board'){
+  const n=++sequence;
+  configure();put('Ranks','Loading…');$('Remove').hidden=true;
+  $('Post').disabled=true;
+  try{
+   const data=await api(op,op==='post'?{points:best(),name:$('Name').value.trim()}:{});if(n!==sequence)return;
+   code=data.code;
+   put('Visits',data.visits+' opened   ·   '+data.plays+' played');
+   put('Ranks',data.rows.length?'':'No scores yet. Set the first mark!');
+   for(const r of data.rows){
+    const row=document.createElement('div');row.className='ax rank'+(r.mine?' mine':'');
+    for(const [tag,v] of [['b','#'+r.rank],['span',r.nickname+(r.mine?' (you)':'')],['b',nice(r.points)]]){const e=document.createElement(tag);e.textContent=v;row.append(e)}
+    $('Ranks').append(row);if(r.mine)$('Remove').hidden=false
+   }
+   if(op==='post'){set('name',$('Name').value.trim());message('Best score saved.')}
+   if(op==='remove')message('Your public scores were removed.')
+  }catch(e){
+   if(n!==sequence)return;
+   put('Ranks',online?'Unable to load rankings. Tap Refresh.':'Rankings require the online game.');
+   put('Visits','Unavailable');if(op!=='board')message(e.message)
+  }finally{if(n===sequence)$('Post').disabled=false}
+ }
+ function open(){
+  if(!city)mode=today().last?.seconds===120?120:60;
+  period='today';message('');results();
+  if(!dlg.open)dlg.showModal();dlg.scrollTop=0;refresh()
+ }
+ dlg.classList.toggle('city',city);$('Modes').hidden=city;
+ $('Name').value=get('name')||'';
+ $('Close').onclick=()=>dlg.close();
+ $('Reload').onclick=()=>refresh();
+ $('Today').onclick=()=>{period='today';refresh()};
+ $('All').onclick=()=>{period='all';refresh()};
+ $('One').onclick=()=>{mode=60;refresh()};
+ $('Two').onclick=()=>{mode=120;refresh()};
+ $('Form').onsubmit=e=>{
+  e.preventDefault();
+  if(!/^[\p{L}\p{M}\p{N} _.-]{1,18}$/u.test($('Name').value.trim()))return message('Use letters, numbers, spaces, dots, hyphens or underscores.');
+  if(current.day!==day())return open();
+  refresh('post')
+ };
+ $('Remove').onclick=()=>{if(confirm('Remove your public scores for this game on all days?'))refresh('remove')};
+ $('Copy').onclick=()=>copy(url());$('Link').onclick=()=>copy(text());
+ $('Share').onclick=async()=>{
+  if(!navigator.share)return copy(text());
+  try{await navigator.share({title,text:text().split('\n')[0],url:url()})}catch(e){if(e.name!=='AbortError')copy(text())}
+ };
+ $('Save').onclick=()=>{const a=document.createElement('a');a.href=card.toDataURL('image/png');a.download=game+'-'+current.day+'.png';a.click()};
+ return {open,shift,play,earned,compatibility,dialog:dlg,goal,progress,today}
+})();
+</script>
 <script id="gameSource">
 
     /* =========================================================================
@@ -951,7 +1188,7 @@ body.noGuide footer{display:none}
     window.addEventListener('keydown', e => {
       if (e.ctrlKey || e.altKey || e.metaKey || gameOver) return;
       const k = e.key.toLowerCase();
-      if(manual.open||resetPrompt.open)return;
+      if(arcade.dialog.open||manual.open||resetPrompt.open)return;
       if(board.open){
         if(k==='m'||k==='escape'){e.preventDefault();if(!e.repeat)board.close()}
         return;
@@ -996,7 +1233,7 @@ body.noGuide footer{display:none}
         if (paused || gameOver || e.button !== 0) return;
         e.preventDefault();
         AudioSys.unlock();
-        let key = el.dataset.input;
+        arcade.play();let key = el.dataset.input;
         if (key === 'action') {
           if (!parked && role === 'POLICE') return toggleSiren();
           key = 'e';
@@ -1257,12 +1494,13 @@ body.noGuide footer{display:none}
         t.cool=35;
         const value=t.foot?250:100;
         points+=value;
+        arcade.earned({points:value,items:1,gems:t.foot?1:0});
         if (!streak) remaining=25;
         streak++;
         const bonus=streak===5;
         if (bonus) {
           streak=remaining=0;
-          runs++; points+=500;
+          runs++; points+=500;arcade.earned({points:500,runs:1});
           if(hp)hp=Math.min(MAX_HP,hp+10);updateHUD();
           setRadio(hp?'Five collected! +500 points · +10 HP':'Five collected! +500 points');
           AudioSys.playFanfare();
@@ -1335,7 +1573,7 @@ body.noGuide footer{display:none}
       canvas.focus({preventScroll:true});
     };
     function awardJob(job,next){
-      plays.completed(job.name);
+      plays.completed(job.name);arcade.earned({points:job.bonus,jobs:1});
       points+=job.bonus;cash+=job.bonus/2;
       updateHUD();showScore();AudioSys.playFanfare();
       setRadio(job.name+' +$'+job.bonus/2+' · Next · '+next.name);
@@ -1658,7 +1896,7 @@ body.noGuide footer{display:none}
     }
 
     function addCash(amount, x, y, tag, isRepair) {
-      plays.completed(isRepair?'Roadside repair':'Police chase');
+      plays.completed(isRepair?'Roadside repair':'Police chase');arcade.earned({jobs:1,duty:1});
       cash += amount;
       if(isRepair)repairsDone++;
       else bustsDone++;
@@ -3085,6 +3323,7 @@ body.noGuide footer{display:none}
           body,credentials:'omit',keepalive:true}).then(r=>{if(!r.ok)failed()}).catch(failed);
       }
       function input(now=performance.now()){
+        if(!paused&&!document.hidden)arcade.play();
         if(!production||!control.checked||paused||document.hidden||!crypto.randomUUID)return;
         if(!session){
           let playerId=crypto.randomUUID();
@@ -3123,6 +3362,13 @@ body.noGuide footer{display:none}
       return {input,tick,completed,stop};
     })();
 
+    let resumeFromDaily=false;
+    document.querySelectorAll('.dailyOpen').forEach(button=>button.onclick=()=>{
+      resumeFromDaily=!gameOver&&!paused;
+      if(resumeFromDaily){pause(true);pausePanel.classList.add('hidden')}
+      arcade.open()
+    });
+    arcade.dialog.addEventListener('close',()=>{if(resumeFromDaily)pause(false);resumeFromDaily=false});
     // ---------- 11. BOOT ----------
     resetTokens();vehicleUI();
     initTraffic();loadProgress();

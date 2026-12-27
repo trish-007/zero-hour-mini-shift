@@ -96,3 +96,9 @@ python -m http.server 8000 --bind 127.0.0.1
 ```
 
 Open [the local game](http://127.0.0.1:8000/). Local play uses a separate save from the live game.
+
+## Challenges and invites
+
+Tap the points star or open Daily & ranks from Missions or Pause. Today's points accumulate from pickups, streak bonuses and missions, independently of the existing lifetime score. The daily goal and total reset at midnight UTC. Save a PNG or share a challenge link. Rankings are opt-in and show each browser's best daily total for the selected period. Scores are client-reported with basic server validation, suitable for casual competition.
+
+The arcade endpoint also serves Better Half. Its origin allowlist and the two clients' canonical URLs must be updated together if domains change. The existing private database stores ranks and first-touch invite conversions separately per game. The admin invite table groups first referred opens by the selected period and counts how many of those browsers subsequently played from the link. These are browser estimates. No rooms or chat data are collected by this endpoint. Local player keys are required to remove posted scores. Clearing site data loses access to that identity.

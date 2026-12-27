@@ -43,6 +43,13 @@ function render(d){
   ].map(pair=>card(...pair)));
   $('recent').textContent=d.lastFive+' visitors in the last 5 minutes · Average playtime per player '+time(d.seconds/(d.players.length||1));
   traffic('traffic',d.countries,d.devices,d.sources);
+  const referrals=[['kitchen','Better Half'],['city','Zero Hour']].map(([key,title])=>{
+    const r=d.invites?.find(item=>item.game===key);
+    return [title,r?.sharers||0,r?.opens||0,r?.plays||0,r?.opens?Math.round(100*r.plays/r.opens)+'%':'—']
+  });
+  $('invites').replaceChildren(d.invites?
+    table('Game invites · first open in selected period',['Game','Referrers','Unique opens','Played','Conversion'],referrals,false):
+    el('p','Invite data is unavailable.'));
   $('games').replaceChildren(table('Mission completions',['Mission','Wins','Players'],d.missions),
     table('Player activity',['Browser','Time','Sessions','Wins'],d.players.map((p,i)=>['#'+(i+1),time(p.seconds),p.sessions,p.wins]),false));
   const b=d.baseline;
@@ -64,7 +71,7 @@ function lock(){
   $('panel').hidden=true;
   $('login').hidden=false;
   $('login').reset();
-  for(const id of ['metrics','traffic','games','past','period','recent','pulse'])$(id).replaceChildren();
+  for(const id of ['metrics','traffic','invites','games','past','period','recent','pulse'])$(id).replaceChildren();
 }
 async function refresh(){
   const token=++seq;
