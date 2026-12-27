@@ -1,6 +1,8 @@
 {
   "functions": {
-    "api/*.mjs": { "includeFiles": "lib/supabase-ca.crt" }
+    "api/*.mjs": {
+      "includeFiles": "lib/supabase-ca.crt"
+    }
   },
   "rewrites": [
     {
@@ -28,6 +30,15 @@
         {
           "key": "X-Robots-Tag",
           "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/arcade/:path*",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "frame-ancestors 'self' https://game-loop.com https://www.game-loop.com https://*.poki.com https://poki.com https://*.poki.dev https://*.crazygames.com"
         }
       ]
     }
