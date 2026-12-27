@@ -34,7 +34,7 @@
       ]
     },
     {
-      "source": "/arcade/:path*",
+      "source": "/arcade(.*)",
       "headers": [
         {
           "key": "Content-Security-Policy",
